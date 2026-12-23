@@ -1,0 +1,1057 @@
+<!DOCTYPE html>
+<html lang="si">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Insurance Customer Manager</title>
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#1d4ed8">
+    <link rel="apple-touch-icon" href="icon-512.png">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f3f4f6; }
+        .loader { border: 3px solid #f3f3f3; border-top: 3px solid #2563eb; border-radius: 50%; width: 18px; height: 18px; animation: spin 1s linear infinite; display: inline-block; }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+    </style>
+</head>
+<body class="pb-20">
+
+    <!-- Lock Screen Overlay -->
+    <div id="lockScreen" class="fixed inset-0 bg-gradient-to-br from-blue-900 via-blue-800 to-slate-900 z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl text-center space-y-4">
+            <div class="w-16 h-16 bg-blue-100 text-blue-700 rounded-full flex items-center justify-center mx-auto text-2xl shadow-inner">
+                <i class="fas fa-shield-alt"></i>
+            </div>
+            <div>
+                <h2 class="text-xl font-extrabold text-gray-800">Insurance Manager</h2>
+                <p class="text-xs text-gray-500 mt-1">ආරක්ෂිත පිවිසුම - ඔබගේ PIN අංකය ඇතුළත් කරන්න</p>
+            </div>
+            <div class="space-y-3 pt-2">
+                <input type="password" id="loginPinInput" inputmode="numeric" maxlength="6" placeholder="••••" onkeyup="if(event.key==='Enter') unlockApp()" class="w-full text-center text-2xl tracking-[0.5em] font-bold p-3 border-2 border-gray-300 rounded-xl focus:outline-blue-600">
+                <button onclick="unlockApp()" id="unlockBtn" class="w-full bg-blue-700 hover:bg-blue-800 text-white py-3 rounded-xl font-bold shadow-lg text-sm">
+                    <i class="fas fa-unlock-alt mr-1"></i> ඇතුළු වන්න (Unlock)
+                </button>
+            </div>
+            <p id="cloudSyncStatus" class="text-[11px] text-blue-600 font-semibold"><i class="fas fa-cloud mr-1"></i> Cloud Settings සූදානම්...</p>
+        </div>
+    </div>
+
+    <!-- Main App Container -->
+    <div id="appContainer" class="hidden">
+        <!-- Header -->
+        <div class="bg-blue-700 text-white p-4 shadow-md sticky top-0 z-20 flex justify-between items-center">
+            <div>
+                <div class="flex items-center gap-1.5">
+                    <h1 class="text-lg font-bold"><i class="fas fa-car-crash mr-1"></i>Insurance Manager</h1>
+                    <span id="roleBadge" class="text-[10px] bg-blue-900 text-blue-200 px-2 py-0.5 rounded-full font-bold uppercase">User</span>
+                </div>
+                <p class="text-xs text-blue-200">Cloud Customer & Gallery Vault</p>
+            </div>
+            <div class="flex gap-1.5">
+                <button onclick="toggleSettings()" id="adminSettingsBtn" class="hidden bg-amber-500 hover:bg-amber-600 text-white px-3 py-1.5 rounded-lg text-sm shadow" title="Admin Settings">
+                    <i class="fas fa-cog"></i>
+                </button>
+                <button onclick="openNewForm()" id="addBtn" class="bg-white text-blue-700 px-3 py-1.5 rounded-lg font-bold text-sm shadow">
+                    <i class="fas fa-plus mr-1"></i> අලුත්
+                </button>
+                <button onclick="lockApp()" class="bg-blue-800 hover:bg-blue-900 text-white px-2.5 py-1.5 rounded-lg text-sm shadow" title="Lock App">
+                    <i class="fas fa-lock"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- Admin Settings Panel -->
+        <div id="settingsSection" class="hidden p-4 max-w-lg mx-auto">
+            <div class="bg-white p-4 rounded-xl shadow-md border-2 border-amber-500">
+                <div class="flex justify-between items-center border-b pb-2 mb-3">
+                    <h2 class="text-md font-bold text-amber-800"><i class="fas fa-user-shield mr-1"></i> Admin Cloud Settings</h2>
+                    <button onclick="toggleSettings()" class="text-gray-500 font-bold">✕</button>
+                </div>
+                
+                <div class="space-y-3 text-sm">
+                    <p class="text-[11px] bg-blue-50 text-blue-800 p-2 rounded border border-blue-200">
+                        <i class="fas fa-info-circle mr-1"></i> මෙහි Save කරන විස්තර <b>Cloud (Firebase)</b> වෙත Save වන බැවින් යාළුවාට නැවත Token දැමීමට අවශ්‍ය නොවේ.
+                    </p>
+
+                    <div class="bg-amber-50 p-3 rounded-lg border border-amber-200 space-y-2">
+                        <p class="text-xs font-bold text-amber-900"><i class="fas fa-key mr-1"></i> PIN අංක වෙනස් කිරීම</p>
+                        <div class="grid grid-cols-2 gap-2">
+                            <div>
+                                <label class="block text-[11px] font-bold text-gray-700">Admin PIN</label>
+                                <input type="text" id="setAdminPin" inputmode="numeric" maxlength="6" placeholder="9999" class="w-full p-2 border rounded-lg font-mono text-xs bg-white">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-bold text-gray-700">User PIN</label>
+                                <input type="text" id="setUserPin" inputmode="numeric" maxlength="6" placeholder="1234" class="w-full p-2 border rounded-lg font-mono text-xs bg-white">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold text-gray-700">1. Telegram Bot Token *</label>
+                        <input type="text" id="setBotToken" placeholder="7123456789:AAH..." class="w-full p-2 border rounded-lg font-mono text-xs">
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold text-gray-700">2. Telegram Channel ID (-100...) *</label>
+                        <div class="flex gap-1">
+                            <input type="text" id="setChatId" value="-1007971264058" placeholder="-1001234567890" class="flex-1 p-2 border rounded-lg font-mono text-xs">
+                            <button type="button" onclick="findChannelId()" id="findIdBtn" class="bg-emerald-600 text-white px-2.5 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap">
+                                🔍 ID සොයන්න
+                            </button>
+                        </div>
+                    </div>
+
+                    <button onclick="saveSettings()" id="saveSettingsBtn" class="w-full bg-blue-600 text-white py-2.5 rounded-lg font-bold shadow">
+                        Cloud Settings Save කරන්න
+                    </button>
+                </div>
+            </div>
+        </div>        <!-- Add / Edit Customer Form -->
+        <div id="formSection" class="hidden p-4 max-w-lg mx-auto">
+            <div class="bg-white p-4 rounded-xl shadow-md border border-gray-200">
+                <h2 id="formTitle" class="text-md font-bold text-gray-800 mb-3 border-b pb-2">නව කස්ටමර් විස්තර ඇතුළත් කරන්න</h2>
+                
+                <form id="customerForm" class="space-y-3">
+                    <input type="hidden" id="editDocId" value="">
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-600">වාහන අංකය (Vehicle No) *</label>
+                        <input type="text" id="vehicleNo" required placeholder="උදා: WP CAB-1234" class="w-full p-2 border rounded-lg uppercase font-bold text-gray-800 focus:outline-blue-500">
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="block text-xs font-semibold text-gray-600">කස්ටමර්ගේ නම *</label>
+                            <input type="text" id="custName" required placeholder="නම" class="w-full p-2 border rounded-lg focus:outline-blue-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-gray-600">දුරකථන අංකය *</label>
+                            <input type="tel" id="phone" required placeholder="0771234567" class="w-full p-2 border rounded-lg focus:outline-blue-500">
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-600">Insurance වර්ගය</label>
+                        <select id="insType" class="w-full p-2 border rounded-lg bg-white">
+                            <option value="Full Insurance">Full Insurance</option>
+                            <option value="Third Party">Third Party</option>
+                        </select>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-2 bg-amber-50 p-2.5 rounded-lg border border-amber-200">
+                        <div>
+                            <label class="block text-xs font-bold text-gray-700">Insurance කළ දිනය *</label>
+                            <input type="date" id="startDate" onchange="autoCalcRenewal()" class="w-full p-1.5 border rounded-lg bg-white text-xs">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-orange-700">අලුත් කරන දිනය (Renewal) *</label>
+                            <input type="date" id="renewalDate" class="w-full p-1.5 border rounded-lg bg-white text-xs font-bold text-orange-800">
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-600">විශේෂ සටහන් (Notes)</label>
+                        <textarea id="notes" rows="2" placeholder="අමතර විස්තර..." class="w-full p-2 border rounded-lg"></textarea>
+                    </div>
+
+                    <div id="initialUploadBox" class="bg-blue-50 p-3 rounded-lg border border-blue-200 space-y-2">
+                        <label class="block text-xs font-bold text-blue-800"><i class="fas fa-folder-plus mr-1"></i> Imp Doc (CR, NIC, PDF, Excel, Scan) එක් කරන්න</label>
+                        <input type="file" id="initialImpFiles" multiple accept="image/*,.pdf,.xls,.xlsx,.doc,.docx,.csv" class="w-full text-xs text-gray-600 file:mr-2 file:py-1 file:px-3 file:rounded-full file:border-0 file:text-xs file:font-semibold file:bg-blue-600 file:text-white">
+                    </div>
+
+                    <div class="flex gap-2 pt-2">
+                        <button type="submit" id="saveBtn" class="flex-1 bg-blue-600 text-white py-2.5 rounded-lg font-bold shadow hover:bg-blue-700 flex justify-center items-center gap-2">
+                            <span>Save කරන්න</span>
+                        </button>
+                        <button type="button" onclick="closeForm()" class="px-4 py-2.5 bg-gray-200 text-gray-700 rounded-lg font-semibold">අවලංගුයි</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Search & Filter Tabs -->
+        <div class="p-4 pb-2 max-w-lg mx-auto space-y-2.5">
+            <div class="relative">
+                <i class="fas fa-search absolute left-3 top-3.5 text-gray-400"></i>
+                <input type="text" id="searchInput" onkeyup="applyFilters()" placeholder="වාහන අංකය, නම හෝ ෆෝන් නම්බර් එක සොයන්න..." class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-gray-300 shadow-sm focus:outline-blue-500">
+            </div>
+
+            <div class="flex gap-1.5 overflow-x-auto pb-1">
+                <button onclick="setFilterTab('all')" id="tab-all" class="px-3 py-1.5 rounded-full text-xs font-bold bg-blue-600 text-white whitespace-nowrap shadow-sm">
+                    සියල්ල (<span id="count-all">0</span>)
+                </button>
+                <button onclick="setFilterTab('week')" id="tab-week" class="px-3 py-1.5 rounded-full text-xs font-bold bg-white text-amber-700 border border-amber-300 whitespace-nowrap shadow-sm">
+                    ⏳ මේ සතියේ Renew (<span id="count-week">0</span>)
+                </button>
+                <button onclick="setFilterTab('overdue')" id="tab-overdue" class="px-3 py-1.5 rounded-full text-xs font-bold bg-white text-red-600 border border-red-300 whitespace-nowrap shadow-sm">
+                    ⚠️ කල් ඉකුත් වූ / Due (<span id="count-overdue">0</span>)
+                </button>
+            </div>
+        </div>
+
+        <!-- Customer List -->
+        <div id="customerList" class="px-4 max-w-lg mx-auto space-y-3">
+            <div class="text-center text-gray-500 py-10"><div class="loader"></div> දත්ත පූරණය වෙමින් පවතී...</div>
+        </div>
+    </div>
+
+    <!-- Folder & Gallery Modal -->
+    <div id="folderModal" class="hidden fixed inset-0 bg-black bg-opacity-70 z-30 flex items-center justify-center p-3">
+        <div class="bg-white rounded-2xl max-w-lg w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
+            <div class="bg-blue-700 text-white p-3.5 flex justify-between items-center">
+                <div>
+                    <h3 class="font-bold text-sm"><i class="fas fa-images mr-1.5"></i><span id="folderModalTitle">Customer Gallery & Folders</span></h3>
+                    <p id="folderModalSub" class="text-[11px] text-blue-200"></p>
+                </div>
+                <button onclick="closeFolderModal()" class="bg-blue-800 hover:bg-blue-900 text-white px-2.5 py-1 rounded-lg text-xs font-bold">✕ වසන්න</button>
+            </div>
+
+            <div class="bg-amber-50 p-2.5 border-b border-amber-200 flex gap-1.5 items-center">
+                <input type="text" id="newFolderName" placeholder="අලුත් Folder නම (උදා: Accident 2026-12-23)" class="flex-1 p-2 border border-amber-300 rounded-lg text-xs bg-white focus:outline-amber-500">
+                <button onclick="createNewFolder()" class="bg-amber-600 hover:bg-amber-700 text-white px-3 py-2 rounded-lg text-xs font-bold whitespace-nowrap shadow-xs">
+                    <i class="fas fa-folder-plus mr-1"></i> Folder හදන්න
+                </button>
+            </div>
+
+            <div id="foldersContainer" class="flex-1 overflow-y-auto p-3.5 space-y-3 bg-gray-50"></div>
+        </div>
+    </div>
+
+    <!-- In-App File Preview Modal -->
+    <div id="previewModal" class="hidden fixed inset-0 bg-black bg-opacity-90 z-50 flex flex-col justify-between p-4">
+        <div class="flex justify-between items-center text-white border-b border-gray-700 pb-2">
+            <span id="previewTitle" class="text-sm font-bold truncate max-w-[80%]">File Preview</span>
+            <button onclick="closePreview()" class="bg-red-600 text-white px-3 py-1 rounded-lg text-sm font-bold">✕ වසන්න</button>
+        </div>
+        <div id="previewBody" class="flex-1 flex items-center justify-center overflow-auto my-2">
+            <div class="loader"></div>
+        </div>
+        <div class="text-center">
+            <a id="previewDownloadBtn" href="#" target="_blank" class="inline-block bg-blue-600 text-white text-xs px-4 py-2 rounded-lg font-bold">
+                <i class="fas fa-external-link-alt mr-1"></i> වෙනම ටැබ් එකකින් Open / Download කරන්න
+            </a>
+        </div>
+    </div>
+
+    <!-- Comments / History Modal -->
+    <div id="commentModal" class="hidden fixed inset-0 bg-black bg-opacity-60 z-40 flex items-center justify-center p-4">
+        <div class="bg-white rounded-xl max-w-md w-full p-4 shadow-xl space-y-3">
+            <div class="flex justify-between items-center border-b pb-2">
+                <h3 class="font-bold text-gray-800 text-sm"><i class="fas fa-comments text-blue-600 mr-1"></i> Comments / History (<span id="commentVehNo"></span>)</h3>
+                <button onclick="closeCommentModal()" class="text-gray-500 font-bold">✕</button>
+            </div>
+            <div id="commentHistoryList" class="max-h-60 overflow-y-auto space-y-2 bg-gray-50 p-2.5 rounded-lg border text-xs"></div>
+            <div class="flex gap-1.5">
+                <input type="text" id="newCommentInput" placeholder="අලුත් සටහනක් (Comment) ලියන්න..." class="flex-1 p-2 border rounded-lg text-xs focus:outline-blue-500">
+                <button onclick="submitNewComment()" id="addCommentBtn" class="bg-blue-600 text-white px-3 py-2 rounded-lg text-xs font-bold">Add</button>
+            </div>
+        </div>
+    </div>
+            <!-- Firebase SDKs & App Logic -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+        import { getFirestore, collection, addDoc, getDocs, getDoc, setDoc, updateDoc, deleteDoc, doc, query, orderBy } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('./sw.js').catch(() => {});
+        }
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyCSPuUot1GjyhDbyYSFWB2lp322iA5NHNI",
+            authDomain: "insurance-app-99029.firebaseapp.com",
+            projectId: "insurance-app-99029",
+            storageBucket: "insurance-app-99029.firebasestorage.app",
+            messagingSenderId: "372621253367",
+            appId: "1:372621253367:web:8e14c502f062f0255851f2"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+        let allCustomers = [];
+        let currentTab = 'all';
+        let activeCustomerId = null;
+        let activeCommentCustId = null;
+        let currentRole = 'user';
+
+        // Cloud Settings Cache (Synced with Firebase)
+        let appConfig = {
+            botToken: localStorage.getItem("tg_bot_token") || "",
+            chatId: localStorage.getItem("tg_chat_id") || "-1007971264058",
+            adminPin: localStorage.getItem("app_admin_pin") || "9999",
+            userPin: localStorage.getItem("app_user_pin") || "1234"
+        };
+
+        // Load Settings from Firebase Cloud on Startup
+        async function syncCloudSettings() {
+            const statusEl = document.getElementById("cloudSyncStatus");
+            try {
+                const snap = await getDoc(doc(db, "settings", "config"));
+                if (snap.exists()) {
+                    const data = snap.data();
+                    if (data.botToken) appConfig.botToken = data.botToken;
+                    if (data.chatId) appConfig.chatId = data.chatId;
+                    if (data.adminPin) appConfig.adminPin = data.adminPin;
+                    if (data.userPin) appConfig.userPin = data.userPin;
+
+                    localStorage.setItem("tg_bot_token", appConfig.botToken);
+                    localStorage.setItem("tg_chat_id", appConfig.chatId);
+                    localStorage.setItem("app_admin_pin", appConfig.adminPin);
+                    localStorage.setItem("app_user_pin", appConfig.userPin);
+                    statusEl.innerHTML = `<i class="fas fa-check-circle text-green-600 mr-1"></i> Cloud Settings සම්බන්ධයි`;
+                } else {
+                    statusEl.innerHTML = `<i class="fas fa-info-circle text-amber-600 mr-1"></i> Admin (9999) ලෙස ඇතුළු වී Settings සකසන්න`;
+                }
+            } catch (e) {
+                statusEl.innerHTML = `<i class="fas fa-wifi text-gray-500 mr-1"></i> Offline / Local Settings භාවිතා වේ`;
+            }
+        }
+        syncCloudSettings();
+
+        // Lock / Unlock Functions
+        window.unlockApp = async () => {
+            const entered = document.getElementById("loginPinInput").value.trim();
+            if (entered === appConfig.adminPin) {
+                currentRole = 'admin';
+                document.getElementById("roleBadge").innerText = "Admin";
+                document.getElementById("roleBadge").className = "text-[10px] bg-amber-500 text-white px-2 py-0.5 rounded-full font-bold uppercase";
+                document.getElementById("adminSettingsBtn").classList.remove("hidden");
+            } else if (entered === appConfig.userPin) {
+                currentRole = 'user';
+                document.getElementById("roleBadge").innerText = "User";
+                document.getElementById("roleBadge").className = "text-[10px] bg-blue-900 text-blue-200 px-2 py-0.5 rounded-full font-bold uppercase";
+                document.getElementById("adminSettingsBtn").classList.add("hidden");
+                document.getElementById("settingsSection").classList.add("hidden");
+            } else {
+                alert("වැරදි PIN අංකයකි! කරුණාකර නිවැරදි PIN අංකය ඇතුළත් කරන්න.");
+                document.getElementById("loginPinInput").value = "";
+                return;
+            }
+            document.getElementById("lockScreen").classList.add("hidden");
+            document.getElementById("appContainer").classList.remove("hidden");
+            document.getElementById("loginPinInput").value = "";
+            loadCustomers();
+        };
+
+        window.lockApp = () => {
+            document.getElementById("appContainer").classList.add("hidden");
+            document.getElementById("settingsSection").classList.add("hidden");
+            document.getElementById("lockScreen").classList.remove("hidden");
+            document.getElementById("loginPinInput").value = "";
+        };
+
+        // Settings Functions (Saves to Both Cloud & Local)
+        function loadSettingsUI() {
+            document.getElementById("setBotToken").value = appConfig.botToken;
+            document.getElementById("setChatId").value = appConfig.chatId;
+            document.getElementById("setAdminPin").value = appConfig.adminPin;
+            document.getElementById("setUserPin").value = appConfig.userPin;
+        }
+
+        window.toggleSettings = () => {
+            if (currentRole !== 'admin') return;
+            loadSettingsUI();
+            document.getElementById("settingsSection").classList.toggle("hidden");
+        };
+
+        window.findChannelId = async () => {
+            let token = document.getElementById("setBotToken").value.trim().replace(/^bot/i, "");
+            if (!token) { alert("මුලින්ම 1. Telegram Bot Token එක ඇතුළත් කරන්න."); return; }
+            const btn = document.getElementById("findIdBtn");
+            btn.disabled = true; btn.innerText = "සොයමින්...";
+            try {
+                const res = await fetch(`https://api.telegram.org/bot${token}/getUpdates`);
+                const data = await res.json();
+                if (!data.ok) throw new Error(data.description);
+                let foundId = "";
+                for (let item of data.result.reverse()) {
+                    const post = item.channel_post || item.my_chat_member || item.message;
+                    if (post && post.chat && String(post.chat.id).startsWith("-100")) {
+                        foundId = post.chat.id; break;
+                    }
+                }
+                if (foundId) {
+                    document.getElementById("setChatId").value = foundId;
+                    alert("Channel ID එක හමුවිය: " + foundId);
+                } else {
+                    alert("Channel ID එක හමු නොවීය! Bot ව Channel එකේ Admin කර, Channel එකට 'Hi' මැසේජ් එකක් දමා නැවත උත්සාහ කරන්න.");
+                }
+            } catch (err) { alert("දෝෂයකි: " + err.message); }
+            finally { btn.disabled = false; btn.innerText = "🔍 ID සොයන්න"; }
+        };
+
+        window.saveSettings = async () => {
+            if (currentRole !== 'admin') return;
+            const btn = document.getElementById("saveSettingsBtn");
+            btn.disabled = true; btn.innerText = "Cloud වෙත Save වෙමින් පවතී...";
+            try {
+                const newToken = document.getElementById("setBotToken").value.trim().replace(/^bot/i, "");
+                const newChat = document.getElementById("setChatId").value.trim();
+                const newAdmin = document.getElementById("setAdminPin").value.trim() || "9999";
+                const newUser = document.getElementById("setUserPin").value.trim() || "1234";
+
+                await setDoc(doc(db, "settings", "config"), {
+                    botToken: newToken,
+                    chatId: newChat,
+                    adminPin: newAdmin,
+                    userPin: newUser,
+                    updatedAt: new Date().toISOString()
+                });
+
+                appConfig = { botToken: newToken, chatId: newChat, adminPin: newAdmin, userPin: newUser };
+                localStorage.setItem("tg_bot_token", newToken);
+                localStorage.setItem("tg_chat_id", newChat);
+                localStorage.setItem("app_admin_pin", newAdmin);
+                localStorage.setItem("app_user_pin", newUser);
+
+                alert("Cloud Settings සාර්ථකව Save විය! දැන් යාළුවාටත් මෙම Settings ඉබේම ලැබෙනු ඇත.");
+                document.getElementById("settingsSection").classList.add("hidden");
+            } catch (e) {
+                alert("Cloud Save දෝෂයකි: " + e.message);
+            } finally {
+                btn.disabled = false; btn.innerText = "Cloud Settings Save කරන්න";
+            }
+        };
+
+        // Upload to Telegram
+        async function uploadToTelegram(file) {
+            const token = appConfig.botToken;
+            const chatId = appConfig.chatId;
+            if (!token || !chatId) throw new Error("Admin විසින් ⚙️ Settings වල Telegram Bot Token සහ Channel ID Save කර නොමැත!");
+
+            const formData = new FormData();
+            formData.append("chat_id", chatId);
+            formData.append("caption", `File: ${file.name}`);
+            
+            let endpoint = "sendDocument";
+            let fileType = "doc";
+            if (file.type.startsWith("image/")) {
+                endpoint = "sendPhoto";
+                fileType = "photo";
+                formData.append("photo", file);
+            } else if (file.type.startsWith("audio/")) {
+                endpoint = "sendAudio";
+                fileType = "audio";
+                formData.append("audio", file);
+            } else {
+                formData.append("document", file);
+            }
+
+            const res = await fetch(`https://api.telegram.org/bot${token}/${endpoint}`, {
+                method: "POST",
+                body: formData
+            });
+            const data = await res.json();
+            if (!data.ok) throw new Error("Telegram Error: " + data.description);
+
+            let fileId = "";
+            if (data.result.photo) {
+                fileId = data.result.photo[data.result.photo.length - 1].file_id;
+            } else if (data.result.audio) {
+                fileId = data.result.audio.file_id;
+            } else if (data.result.document) {
+                fileId = data.result.document.file_id;
+            }
+            return { name: file.name, fileId: fileId, type: fileType, uploadedAt: getNowFormatted() };
+        }
+
+        // Cache Telegram File URLs for Gallery Thumbnails
+        const fileUrlCache = {};
+        async function getTelegramFileUrl(fileId) {
+            if (fileUrlCache[fileId]) return fileUrlCache[fileId];
+            const token = appConfig.botToken;
+            if (!token) return null;
+            try {
+                const res = await fetch(`https://api.telegram.org/bot${token}/getFile?file_id=${fileId}`);
+                const data = await res.json();
+                if (data.ok) {
+                    const url = `https://api.telegram.org/file/bot${token}/${data.result.file_path}`;
+                    fileUrlCache[fileId] = url;
+                    return url;
+                }
+            } catch (e) {}
+            return null;
+        }
+
+        // Load Gallery Thumbnails inside Folder Modal
+        async function loadGalleryThumbnails(folders) {
+            for (let fIdx = 0; fIdx < folders.length; fIdx++) {
+                const files = folders[fIdx].files || [];
+                for (let fileIdx = 0; fileIdx < files.length; fileIdx++) {
+                    const file = files[fileIdx];
+                    if (file.type === 'photo') {
+                        const imgEl = document.getElementById(`thumb-${fIdx}-${fileIdx}`);
+                        if (imgEl) {
+                            const url = await getTelegramFileUrl(file.fileId);
+                            if (url) {
+                                imgEl.src = url;
+                                imgEl.classList.remove("hidden");
+                                const spinner = document.getElementById(`spin-${fIdx}-${fileIdx}`);
+                                if (spinner) spinner.classList.add("hidden");
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // In-App File Preview (No Download Required)
+        window.previewTelegramFile = async (fileId, fileName, fileType) => {
+            const modal = document.getElementById("previewModal");
+            const body = document.getElementById("previewBody");
+            const title = document.getElementById("previewTitle");
+            const dlBtn = document.getElementById("previewDownloadBtn");
+
+            title.innerText = fileName;
+            body.innerHTML = `<div class="loader"></div>`;
+            modal.classList.remove("hidden");
+
+            const fileUrl = await getTelegramFileUrl(fileId);
+            if (!fileUrl) {
+                body.innerHTML = `<p class="text-red-400 text-sm">File එක ලබාගැනීමට නොහැකි විය.</p>`;
+                return;
+            }
+            dlBtn.href = fileUrl;
+            const lowerName = fileName.toLowerCase();
+
+            if (fileType === 'photo' || lowerName.match(/\.(jpg|jpeg|png|gif|webp)$/)) {
+                body.innerHTML = `<img src="${fileUrl}" class="max-h-[75vh] max-w-full rounded-lg shadow-lg object-contain">`;
+            } else if (fileType === 'audio' || lowerName.match(/\.(mp3|wav|ogg|m4a|aac)$/)) {
+                body.innerHTML = `
+                    <div class="bg-gray-800 p-6 rounded-xl text-center space-y-4 w-full max-w-sm">
+                        <i class="fas fa-volume-up text-4xl text-purple-400"></i>
+                        <p class="text-white text-sm font-bold">${fileName}</p>
+                        <audio controls autoplay class="w-full"><source src="${fileUrl}"></audio>
+                    </div>`;
+            } else if (lowerName.endsWith('.pdf')) {
+                body.innerHTML = `<iframe src="https://docs.google.com/gview?embedded=true&url=${encodeURIComponent(fileUrl)}" class="w-full h-[75vh] rounded-lg bg-white"></iframe>`;
+            } else if (lowerName.match(/\.(xls|xlsx|doc|docx|ppt|pptx)$/)) {
+                body.innerHTML = `<iframe src="https://view.officeapps.live.com/op/embed.aspx?src=${encodeURIComponent(fileUrl)}" class="w-full h-[75vh] rounded-lg bg-white"></iframe>`;
+            } else {
+                body.innerHTML = `
+                    <div class="bg-gray-800 p-6 rounded-xl text-center space-y-3 text-white">
+                        <i class="fas fa-file-alt text-4xl text-blue-400"></i>
+                        <p class="text-sm">${fileName}</p>
+                        <p class="text-xs text-gray-400">පහත බොත්තම ඔබා ගොනුව විවෘත කරන්න.</p>
+                    </div>`;
+            }
+        };
+
+        window.closePreview = () => {
+            document.getElementById("previewModal").classList.add("hidden");
+            document.getElementById("previewBody").innerHTML = "";
+        };
+        // Date Helpers
+        function getTodayStr() {
+            return new Date().toISOString().split('T')[0];
+        }
+
+        function getNextYearStr(dateStr) {
+            if (!dateStr) return "";
+            const d = new Date(dateStr);
+            d.setFullYear(d.getFullYear() + 1);
+            return d.toISOString().split('T')[0];
+        }
+
+        function getNowFormatted() {
+            const now = new Date();
+            return now.toLocaleDateString('en-GB') + " " + now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        }
+
+        window.autoCalcRenewal = () => {
+            const startVal = document.getElementById("startDate").value;
+            if (startVal) {
+                document.getElementById("renewalDate").value = getNextYearStr(startVal);
+            }
+        };
+
+        // Folder & Gallery Management
+        window.openFolderModal = (custId) => {
+            activeCustomerId = custId;
+            const c = allCustomers.find(item => item.id === custId);
+            if (!c) return;
+
+            document.getElementById("folderModalTitle").innerText = `${c.vehicleNo} - Gallery & Folders`;
+            document.getElementById("folderModalSub").innerText = `${c.custName} (${c.phone})`;
+            document.getElementById("folderModal").classList.remove("hidden");
+            renderFoldersList(c);
+        };
+
+        window.closeFolderModal = () => {
+            document.getElementById("folderModal").classList.add("hidden");
+            activeCustomerId = null;
+        };
+
+        function getNormalizedFolders(c) {
+            let folders = c.folders ? JSON.parse(JSON.stringify(c.folders)) : [];
+            if (!folders.some(f => f.name === "Imp Doc")) {
+                folders.unshift({ name: "Imp Doc", files: c.files ? [...c.files] : [] });
+            }
+            return folders;
+        }
+
+        function renderFoldersList(c) {
+            const container = document.getElementById("foldersContainer");
+            const folders = getNormalizedFolders(c);
+
+            container.innerHTML = folders.map((folder, fIdx) => {
+                const isImpDoc = folder.name === "Imp Doc";
+                const files = folder.files || [];
+                const photoFiles = files.map((file, idx) => ({ ...file, origIdx: idx })).filter(f => f.type === 'photo');
+                const otherFiles = files.map((file, idx) => ({ ...file, origIdx: idx })).filter(f => f.type !== 'photo');
+
+                const galleryGridHtml = photoFiles.length > 0 ? `
+                    <div class="grid grid-cols-3 gap-2 pt-1">
+                        ${photoFiles.map(pf => `
+                            <div class="relative group aspect-square bg-gray-200 rounded-lg overflow-hidden border border-gray-300 shadow-xs">
+                                <div id="spin-${fIdx}-${pf.origIdx}" class="absolute inset-0 flex items-center justify-center">
+                                    <div class="loader"></div>
+                                </div>
+                                <img id="thumb-${fIdx}-${pf.origIdx}" onclick="previewTelegramFile('${pf.fileId}', '${pf.name.replace(/'/g, "\\'")}', 'photo')" class="hidden w-full h-full object-cover cursor-pointer hover:opacity-90 transition">
+                                <button onclick="deleteFileFromFolder(${fIdx}, ${pf.origIdx})" class="absolute top-1 right-1 bg-red-600 bg-opacity-85 text-white w-5 h-5 rounded-full text-[10px] flex items-center justify-center shadow">✕</button>
+                                <div onclick="previewTelegramFile('${pf.fileId}', '${pf.name.replace(/'/g, "\\'")}', 'photo')" class="absolute bottom-0 inset-x-0 bg-black bg-opacity-50 text-white text-[9px] px-1 py-0.5 truncate cursor-pointer">${pf.name}</div>
+                            </div>
+                        `).join('')}
+                    </div>
+                ` : '';
+
+                const otherFilesHtml = otherFiles.length > 0 ? `
+                    <div class="space-y-1.5 pt-1">
+                        ${otherFiles.map(of => {
+                            let icon = "fa-file-alt text-blue-600";
+                            if (of.type === 'audio') icon = "fa-play-circle text-purple-600";
+                            else if (of.name.toLowerCase().endsWith('.pdf')) icon = "fa-file-pdf text-red-600";
+                            else if (of.name.toLowerCase().match(/\.(xls|xlsx|csv)$/)) icon = "fa-file-excel text-green-600";
+
+                            return `
+                            <div class="flex items-center justify-between bg-gray-50 p-2 rounded-lg border border-gray-200">
+                                <button onclick="previewTelegramFile('${of.fileId}', '${of.name.replace(/'/g, "\\'")}', '${of.type}')" class="flex items-center gap-2 text-left flex-1 overflow-hidden">
+                                    <i class="fas ${icon} text-base"></i>
+                                    <div class="truncate">
+                                        <p class="text-xs font-bold text-gray-800 truncate">${of.name}</p>
+                                        ${of.uploadedAt ? `<p class="text-[10px] text-gray-400">${of.uploadedAt}</p>` : ''}
+                                    </div>
+                                </button>
+                                <button onclick="deleteFileFromFolder(${fIdx}, ${of.origIdx})" class="text-red-500 hover:text-red-700 px-2 py-1 text-xs" title="මකන්න">
+                                    <i class="fas fa-trash"></i>
+                                </button>
+                            </div>`;
+                        }).join('')}
+                    </div>
+                ` : '';
+
+                const emptyHtml = files.length === 0 ? `<p class="text-xs text-gray-400 italic py-2 text-center">මෙම Folder එක තුළ තවම ගොනු නොමැත.</p>` : '';
+
+                return `
+                <div class="bg-white rounded-xl border ${isImpDoc ? 'border-blue-300' : 'border-amber-300'} shadow-sm overflow-hidden">
+                    <div class="${isImpDoc ? 'bg-blue-50 text-blue-900' : 'bg-amber-50 text-amber-900'} px-3 py-2 flex justify-between items-center border-b">
+                        <div class="flex items-center gap-1.5 font-bold text-xs">
+                            <i class="fas ${isImpDoc ? 'fa-folder-open text-blue-600' : 'fa-car-burst text-amber-600'} text-sm"></i>
+                            <span>${folder.name}</span>
+                            <span class="bg-white text-gray-600 px-1.5 py-0.5 rounded-full text-[10px] border">${files.length}</span>
+                        </div>
+                        <div class="flex items-center gap-1.5">
+                            <label class="cursor-pointer bg-blue-600 hover:bg-blue-700 text-white px-2.5 py-1 rounded-lg text-[11px] font-bold shadow-xs flex items-center gap-1">
+                                <i class="fas fa-cloud-upload-alt"></i> + Upload
+                                <input type="file" multiple accept="image/*,audio/*,.pdf,.xls,.xlsx,.doc,.docx,.csv" onchange="uploadFilesToFolder(event, ${fIdx})" class="hidden">
+                            </label>
+                            ${!isImpDoc ? `<button onclick="deleteFolder(${fIdx})" class="bg-red-100 text-red-600 px-2 py-1 rounded-lg text-[11px]" title="Folder මකන්න"><i class="fas fa-trash"></i></button>` : ''}
+                        </div>
+                    </div>
+                    <div class="p-2.5 space-y-2">
+                        ${galleryGridHtml}
+                        ${otherFilesHtml}
+                        ${emptyHtml}
+                    </div>
+                </div>`;
+            }).join('');
+
+            loadGalleryThumbnails(folders);
+        }
+
+        window.createNewFolder = async () => {
+            if (!activeCustomerId) return;
+            const input = document.getElementById("newFolderName");
+            const folderName = input.value.trim();
+            if (!folderName) { alert("කරුණාකර Folder නමක් ඇතුළත් කරන්න (උදා: Accident 1)"); return; }
+
+            const c = allCustomers.find(item => item.id === activeCustomerId);
+            const folders = getNormalizedFolders(c);
+            if (folders.some(f => f.name.toLowerCase() === folderName.toLowerCase())) {
+                alert("මෙම නමින් Folder එකක් දැනටමත් ඇත!"); return;
+            }
+
+            folders.push({ name: folderName, files: [] });
+            try {
+                await updateDoc(doc(db, "customers", activeCustomerId), { folders: folders, files: [] });
+                input.value = "";
+                c.folders = folders;
+                c.files = [];
+                renderFoldersList(c);
+                loadCustomers();
+            } catch (e) { alert("දෝෂයකි: " + e.message); }
+        };
+
+        window.uploadFilesToFolder = async (event, folderIndex) => {
+            if (!activeCustomerId) return;
+            const filesList = event.target.files;
+            if (!filesList || filesList.length === 0) return;
+
+            const c = allCustomers.find(item => item.id === activeCustomerId);
+            const folders = getNormalizedFolders(c);
+            const container = document.getElementById("foldersContainer");
+            const loadingBanner = document.createElement("div");
+            loadingBanner.className = "bg-blue-600 text-white text-xs font-bold p-2.5 rounded-lg text-center shadow";
+            loadingBanner.innerHTML = `<div class="loader mr-2"></div> ගොනු ${filesList.length}ක් Telegram වෙත Upload වෙමින් පවතී...`;
+            container.prepend(loadingBanner);
+
+            try {
+                for (let file of filesList) {
+                    const uploaded = await uploadToTelegram(file);
+                    folders[folderIndex].files.push(uploaded);
+                }
+                await updateDoc(doc(db, "customers", activeCustomerId), { folders: folders, files: [] });
+                c.folders = folders;
+                c.files = [];
+                renderFoldersList(c);
+                loadCustomers();
+            } catch (err) {
+                alert("Upload දෝෂයකි: " + err.message);
+                loadingBanner.remove();
+            }
+        };
+
+        window.deleteFileFromFolder = async (folderIndex, fileIndex) => {
+            if (!activeCustomerId) return;
+            if (!confirm("මෙම ගොනුව ඉවත් කිරීමට අවශ්‍යද?")) return;
+            const c = allCustomers.find(item => item.id === activeCustomerId);
+            const folders = getNormalizedFolders(c);
+            folders[folderIndex].files.splice(fileIndex, 1);
+
+            await updateDoc(doc(db, "customers", activeCustomerId), { folders: folders, files: [] });
+            c.folders = folders;
+            c.files = [];
+            renderFoldersList(c);
+            loadCustomers();
+        };
+
+        window.deleteFolder = async (folderIndex) => {
+            if (!activeCustomerId) return;
+            if (!confirm("මෙම Folder එක සහ එහි ඇති සියලු ගොනු ඉවත් කිරීමට අවශ්‍යද?")) return;
+            const c = allCustomers.find(item => item.id === activeCustomerId);
+            const folders = getNormalizedFolders(c);
+            folders.splice(folderIndex, 1);
+
+            await updateDoc(doc(db, "customers", activeCustomerId), { folders: folders });
+            c.folders = folders;
+            renderFoldersList(c);
+            loadCustomers();
+        };
+
+        // Open New / Edit Customer Form
+        window.openNewForm = () => {
+            document.getElementById("customerForm").reset();
+            document.getElementById("editDocId").value = "";
+            document.getElementById("formTitle").innerText = "නව කස්ටමර් විස්තර ඇතුළත් කරන්න";
+            document.getElementById("initialUploadBox").classList.remove("hidden");
+            const today = getTodayStr();
+            document.getElementById("startDate").value = today;
+            document.getElementById("renewalDate").value = getNextYearStr(today);
+            document.getElementById("formSection").classList.remove("hidden");
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        };
+
+        window.openEditForm = (id) => {
+            const c = allCustomers.find(item => item.id === id);
+            if (!c) return;
+            document.getElementById("editDocId").value = c.id;
+            document.getElementById("formTitle").innerText = "කස්ටමර් විස්තර වෙනස් කරන්න (Edit)";
+            document.getElementById("vehicleNo").value = c.vehicleNo || "";
+            document.getElementById("custName").value = c.custName || "";
+            document.getElementById("phone").value = c.phone || "";
+            document.getElementById("insType").value = c.insType || "Full Insurance";
+            document.getElementById("startDate").value = c.startDate || "";
+            document.getElementById("renewalDate").value = c.renewalDate || "";
+            document.getElementById("notes").value = c.notes || "";
+            document.getElementById("initialUploadBox").classList.add("hidden");
+            document.getElementById("formSection").classList.remove("hidden");
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        };
+
+        window.closeForm = () => {
+            document.getElementById("formSection").classList.add("hidden");
+            document.getElementById("customerForm").reset();
+        };
+
+        // Save Customer
+        document.getElementById("customerForm").addEventListener("submit", async (e) => {
+            e.preventDefault();
+            const saveBtn = document.getElementById("saveBtn");
+            const editId = document.getElementById("editDocId").value;
+            saveBtn.disabled = true;
+            saveBtn.innerHTML = `<div class="loader"></div> <span>Save වෙමින් පවතී...</span>`;
+
+            try {
+                const startVal = document.getElementById("startDate").value;
+                let renewalVal = document.getElementById("renewalDate").value;
+                if (!renewalVal && startVal) renewalVal = getNextYearStr(startVal);
+
+                const customerData = {
+                    vehicleNo: document.getElementById("vehicleNo").value.toUpperCase().trim(),
+                    custName: document.getElementById("custName").value.trim(),
+                    phone: document.getElementById("phone").value.trim(),
+                    insType: document.getElementById("insType").value,
+                    startDate: startVal,
+                    renewalDate: renewalVal,
+                    notes: document.getElementById("notes").value.trim()
+                };
+
+                if (editId) {
+                    await updateDoc(doc(db, "customers", editId), customerData);
+                    alert("කස්ටමර් විස්තර යාවත්කාලීන විය!");
+                } else {
+                    const initialFiles = document.getElementById("initialImpFiles").files;
+                    let impFiles = [];
+                    for (let file of initialFiles) {
+                        const uploaded = await uploadToTelegram(file);
+                        impFiles.push(uploaded);
+                    }
+                    customerData.folders = [{ name: "Imp Doc", files: impFiles }];
+                    customerData.files = [];
+                    customerData.comments = [{ text: "නව කස්ටමර් ලියාපදිංචි කරන ලදී.", time: getNowFormatted() }];
+                    customerData.createdAt = new Date().toISOString();
+                    await addDoc(collection(db, "customers"), customerData);
+                    alert("සාර්ථකව Save විය!");
+                }
+
+                closeForm();
+                loadCustomers();
+            } catch (error) {
+                alert("වැරදීමක් සිදුවිය: " + error.message);
+            } finally {
+                saveBtn.disabled = false;
+                saveBtn.innerHTML = `<span>Save කරන්න</span>`;
+            }
+        });
+
+        // One-Tap Renew
+        window.renewCustomer = async (id) => {
+            const c = allCustomers.find(item => item.id === id);
+            if (!c) return;
+            const today = getTodayStr();
+            const nextYear = getNextYearStr(today);
+            if (!confirm(`${c.vehicleNo} (${c.custName}) අද දින (${today}) Renew කළ බව සටහන් කර, ඊළඟ Renewal දිනය ${nextYear} ලෙස යාවත්කාලීන කරන්නද?`)) return;
+
+            try {
+                const updatedComments = [...(c.comments || []), {
+                    text: `✅ Policy Renewed! නව කාලය: ${today} සිට ${nextYear} දක්වා.`,
+                    time: getNowFormatted()
+                }];
+                await updateDoc(doc(db, "customers", id), {
+                    startDate: today,
+                    renewalDate: nextYear,
+                    comments: updatedComments
+                });
+                alert(`සාර්ථකව Renew විය! ඊළඟ අලුත් කිරීමේ දිනය: ${nextYear}`);
+                loadCustomers();
+            } catch (err) { alert("දෝෂයකි: " + err.message); }
+        };
+
+        // Comments Modal
+        window.openCommentModal = (id) => {
+            activeCommentCustId = id;
+            const c = allCustomers.find(item => item.id === id);
+            if (!c) return;
+            document.getElementById("commentVehNo").innerText = c.vehicleNo;
+            renderCommentHistory(c.comments || []);
+            document.getElementById("commentModal").classList.remove("hidden");
+        };
+
+        window.closeCommentModal = () => {
+            document.getElementById("commentModal").classList.add("hidden");
+            activeCommentCustId = null;
+        };
+
+        function renderCommentHistory(comments) {
+            const listEl = document.getElementById("commentHistoryList");
+            if (!comments || comments.length === 0) {
+                listEl.innerHTML = `<p class="text-gray-400 text-center py-4">තවම සටහන් (Comments) එකතු කර නැත.</p>`;
+                return;
+            }
+            listEl.innerHTML = [...comments].reverse().map(cm => `
+                <div class="bg-white p-2 rounded border border-gray-200 shadow-xs">
+                    <p class="text-gray-800 font-medium">${cm.text}</p>
+                    <p class="text-[10px] text-blue-600 mt-0.5"><i class="far fa-clock mr-1"></i>${cm.time}</p>
+                </div>
+            `).join('');
+        }
+
+        window.submitNewComment = async () => {
+            if (!activeCommentCustId) return;
+            const input = document.getElementById("newCommentInput");
+            const text = input.value.trim();
+            if (!text) return;
+
+            const btn = document.getElementById("addCommentBtn");
+            btn.disabled = true;
+            try {
+                const c = allCustomers.find(item => item.id === activeCommentCustId);
+                const updatedComments = [...(c.comments || []), { text: text, time: getNowFormatted() }];
+                await updateDoc(doc(db, "customers", activeCommentCustId), { comments: updatedComments });
+                c.comments = updatedComments;
+                input.value = "";
+                renderCommentHistory(updatedComments);
+                loadCustomers();
+            } catch (err) { alert("දෝෂයකි: " + err.message); }
+            finally { btn.disabled = false; }
+        };
+
+        // Load & Filter Customers
+        async function loadCustomers() {
+            const listDiv = document.getElementById("customerList");
+            try {
+                const q = query(collection(db, "customers"), orderBy("createdAt", "desc"));
+                const snapshot = await getDocs(q);
+                allCustomers = [];
+                snapshot.forEach(docSnap => {
+                    allCustomers.push({ id: docSnap.id, ...docSnap.data() });
+                });
+                updateTabCounts();
+                applyFilters();
+            } catch (error) {
+                listDiv.innerHTML = `<p class="text-red-500 text-center">දත්ත ලබාගැනීමේ දෝෂයකි: ${error.message}</p>`;
+            }
+        }
+
+        function getDaysDiff(renewalDateStr) {
+            if (!renewalDateStr) return null;
+            const today = new Date(getTodayStr());
+            const ren = new Date(renewalDateStr);
+            return Math.ceil((ren - today) / (1000 * 60 * 60 * 24));
+        }
+
+        function updateTabCounts() {
+            let weekCount = 0;
+            let overdueCount = 0;
+            allCustomers.forEach(c => {
+                const diff = getDaysDiff(c.renewalDate);
+                if (diff !== null) {
+                    if (diff < 0) overdueCount++;
+                    else if (diff <= 7) weekCount++;
+                }
+            });
+            document.getElementById("count-all").innerText = allCustomers.length;
+            document.getElementById("count-week").innerText = weekCount;
+            document.getElementById("count-overdue").innerText = overdueCount;
+        }
+
+        window.setFilterTab = (tabName) => {
+            currentTab = tabName;
+            ['all', 'week', 'overdue'].forEach(t => {
+                const el = document.getElementById(`tab-${t}`);
+                if (t === tabName) {
+                    el.className = "px-3 py-1.5 rounded-full text-xs font-bold bg-blue-600 text-white whitespace-nowrap shadow-sm";
+                } else {
+                    const colorClass = t === 'week' ? 'text-amber-700 border-amber-300' : (t === 'overdue' ? 'text-red-600 border-red-300' : 'text-gray-700 border-gray-300');
+                    el.className = `px-3 py-1.5 rounded-full text-xs font-bold bg-white ${colorClass} border whitespace-nowrap shadow-sm`;
+                }
+            });
+            applyFilters();
+        };
+
+        window.applyFilters = () => {
+            const term = document.getElementById("searchInput").value.toLowerCase();
+            const filtered = allCustomers.filter(c => {
+                const matchesSearch = c.vehicleNo.toLowerCase().includes(term) || c.custName.toLowerCase().includes(term) || c.phone.includes(term);
+                if (!matchesSearch) return false;
+                const diff = getDaysDiff(c.renewalDate);
+                if (currentTab === 'week') return diff !== null && diff >= 0 && diff <= 7;
+                if (currentTab === 'overdue') return diff !== null && diff < 0;
+                return true;
+            });
+            renderCustomers(filtered);
+        };
+
+        window.renderCustomers = (list) => {
+            const listDiv = document.getElementById("customerList");
+            if (list.length === 0) {
+                listDiv.innerHTML = `<p class="text-center text-gray-500 py-8">අදාළ කස්ටමර් විස්තර හමු නොවීය.</p>`;
+                return;
+            }
+
+            listDiv.innerHTML = list.map(c => {
+                const diff = getDaysDiff(c.renewalDate);
+                let statusBadge = "";
+                if (diff !== null) {
+                    if (diff < 0) statusBadge = `<span class="bg-red-100 text-red-700 text-[10px] font-bold px-2 py-0.5 rounded-full">⚠️ කල් ඉකුත් වී දින ${Math.abs(diff)}යි</span>`;
+                    else if (diff === 0) statusBadge = `<span class="bg-red-600 text-white text-[10px] font-bold px-2 py-0.5 rounded-full">🔥 අද Renew කළ යුතුයි!</span>`;
+                    else if (diff <= 7) statusBadge = `<span class="bg-amber-100 text-amber-800 text-[10px] font-bold px-2 py-0.5 rounded-full">⏳ තව දින ${diff}යි</span>`;
+                }
+
+                const folders = getNormalizedFolders(c);
+                const totalFiles = folders.reduce((sum, f) => sum + (f.files ? f.files.length : 0), 0);
+                const lastComment = (c.comments && c.comments.length > 0) ? c.comments[c.comments.length - 1] : null;
+
+                return `
+                <div class="bg-white p-4 rounded-xl shadow-sm border border-gray-200 space-y-2">
+                    <div class="flex justify-between items-start">
+                        <div>
+                            <div class="flex flex-wrap items-center gap-1">
+                                <span class="bg-blue-100 text-blue-800 text-xs font-extrabold px-2.5 py-0.5 rounded">${c.vehicleNo}</span>
+                                <span class="text-[11px] bg-gray-100 text-gray-600 px-2 py-0.5 rounded">${c.insType}</span>
+                                ${statusBadge}
+                            </div>
+                            <h3 class="text-md font-bold text-gray-800 mt-1">${c.custName}</h3>
+                            <p class="text-sm text-gray-600"><i class="fas fa-phone-alt text-xs mr-1"></i> ${c.phone}</p>
+                        </div>
+                        <div class="flex gap-1.5">
+                            <a href="tel:${c.phone}" class="bg-green-500 text-white w-8 h-8 rounded-full flex items-center justify-center shadow" title="Call"><i class="fas fa-phone text-xs"></i></a>
+                            <a href="https://wa.me/94${c.phone.replace(/^0/, '')}" target="_blank" class="bg-emerald-600 text-white w-8 h-8 rounded-full flex items-center justify-center shadow" title="WhatsApp"><i class="fab fa-whatsapp text-sm"></i></a>
+                            <button onclick="openEditForm('${c.id}')" class="bg-amber-100 text-amber-700 w-8 h-8 rounded-full flex items-center justify-center" title="Edit"><i class="fas fa-edit text-xs"></i></button>
+                            <button onclick="deleteCustomer('${c.id}')" class="bg-red-100 text-red-600 w-8 h-8 rounded-full flex items-center justify-center" title="Delete"><i class="fas fa-trash text-xs"></i></button>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-2 bg-gray-50 p-2 rounded-lg text-xs border border-gray-100">
+                        <div>
+                            <span class="text-gray-400 block text-[10px]">Insurance කළ දිනය</span>
+                            <span class="font-semibold text-gray-700">${c.startDate || '-'}</span>
+                        </div>
+                        <div>
+                            <span class="text-gray-400 block text-[10px]">අලුත් කරන දිනය (Renewal)</span>
+                            <span class="font-bold text-orange-700">${c.renewalDate || '-'}</span>
+                        </div>
+                    </div>
+
+                    <div class="flex gap-1.5 pt-1">
+                        <button onclick="openFolderModal('${c.id}')" class="flex-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 py-1.5 px-2.5 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5">
+                            <i class="fas fa-images text-indigo-600"></i> Gallery & Folders (${folders.length} | ${totalFiles} Files)
+                        </button>
+                        <button onclick="renewCustomer('${c.id}')" class="bg-emerald-600 hover:bg-emerald-700 text-white py-1.5 px-3 rounded-lg text-xs font-bold shadow-xs flex items-center justify-center gap-1">
+                            <i class="fas fa-sync-alt"></i> Renew
+                        </button>
+                    </div>
+
+                    ${c.notes ? `<p class="text-xs text-gray-500 bg-gray-50 p-2 rounded">${c.notes}</p>` : ''}
+
+                    <div onclick="openCommentModal('${c.id}')" class="cursor-pointer bg-blue-50 hover:bg-blue-100 p-2 rounded-lg border border-blue-100 flex justify-between items-center text-xs">
+                        <div class="truncate pr-2">
+                            <span class="font-bold text-blue-800"><i class="fas fa-comment-dots mr-1"></i></span>
+                            <span class="text-gray-700">${lastComment ? `${lastComment.text} (${lastComment.time})` : 'සටහනක් (Comment) එක් කරන්න...'}</span>
+                        </div>
+                        <span class="text-blue-600 font-bold whitespace-nowrap">+ Note</span>
+                    </div>
+                </div>
+                `;
+            }).join('');
+        };
+
+        window.deleteCustomer = async (id) => {
+            if (confirm("මෙම කස්ටමර්ගේ විස්තර මකා දැමීමට අවශ්‍යද?")) {
+                await deleteDoc(doc(db, "customers", id));
+                loadCustomers();
+            }
+        };
+    </script>
+</body>
+</html>
