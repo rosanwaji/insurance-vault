@@ -1,4 +1,4 @@
-const CACHE_NAME = 'insurance-mgr-v3';
+const CACHE_NAME = 'insurance-mgr-v4';
 const ASSETS = [
   './',
   './index.html',
